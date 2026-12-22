@@ -1,11 +1,44 @@
 (function () {
-  const link = document.getElementById('email-reveal');
-  if (!link) return;
-  link.addEventListener('click', function (e) {
-    e.preventDefault();
-    const codes = [109, 114, 46, 114, 111, 104, 97, 110, 115, 114, 105, 110, 105, 118, 97, 115, 97, 110, 64, 103, 109, 97, 105, 108, 46, 99, 111, 109];
-    const span = document.createElement('span');
-    span.textContent = String.fromCharCode.apply(null, codes);
-    link.replaceWith(span);
+  const button = document.getElementById('email-reveal');
+  if (!button) return;
+
+  const key = 42;
+  const user = [71, 88, 4, 88, 69, 66, 75, 68, 89, 88, 67, 68, 67, 92, 75, 89, 75, 68];
+  const domain = [77, 71, 75, 67, 70, 4, 73, 69, 71];
+
+  function decode(arr) {
+    return arr.map(function (c) {
+      return String.fromCharCode(c ^ key);
+    }).join('');
+  }
+
+  button.addEventListener('click', function () {
+    const address = decode(user) + String.fromCharCode(64) + decode(domain);
+
+    const fragment = document.createDocumentFragment();
+    const link = document.createElement('a');
+    link.href = 'mailto:' + address;
+    link.textContent = address;
+    fragment.appendChild(link);
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      fragment.appendChild(document.createTextNode(' '));
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy';
+      let resetTimer = null;
+      copyBtn.addEventListener('click', function () {
+        navigator.clipboard.writeText(address).then(function () {
+          copyBtn.textContent = 'Copied!';
+          if (resetTimer) clearTimeout(resetTimer);
+          resetTimer = setTimeout(function () {
+            copyBtn.textContent = 'Copy';
+          }, 2000);
+        }).catch(function () {});
+      });
+      fragment.appendChild(copyBtn);
+    }
+
+    button.replaceWith(fragment);
   });
 })();
