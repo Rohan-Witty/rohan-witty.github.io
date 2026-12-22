@@ -2,18 +2,11 @@
   const button = document.getElementById('email-reveal');
   if (!button) return;
 
-  const key = 42;
-  const user = [71, 88, 4, 88, 69, 66, 75, 68, 89, 88, 67, 68, 67, 92, 75, 89, 75, 68];
-  const domain = [77, 71, 75, 67, 70, 4, 73, 69, 71];
-
-  function decode(arr) {
-    return arr.map(function (c) {
-      return String.fromCharCode(c ^ key);
-    }).join('');
-  }
+  const user = ['mr', 'rohansrinivasan'].join('.');
+  const domain = ['gmail', 'com'].join('.');
 
   button.addEventListener('click', function () {
-    const address = decode(user) + String.fromCharCode(64) + decode(domain);
+    const address = user + '@' + domain;
 
     const fragment = document.createDocumentFragment();
     const link = document.createElement('a');
