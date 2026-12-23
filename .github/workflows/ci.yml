@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: node --check email.js
+
+      - name: Validate HTML
+        run: npx --yes html-validate@8 index.html 404.html
+
+      - name: Validate sitemap, required files, and internal asset links
+        run: |
+          python3 - <<'PY'
+          import html.parser
+          import pathlib
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = pathlib.Path(".")
+          required = [
+              ".nojekyll",
+              "index.html",
+              "404.html",
+              "email.js",
+              "favicon.svg",
+              "robots.txt",
+              "sitemap.xml",
+              "assets/cv.pdf",
+              "assets/thesis.pdf",
+          ]
+          missing = []
+          for rel in required:
+              p = root / rel
+              if not p.is_file():
+                  missing.append(f"Missing file: {rel}")
+              elif rel != ".nojekyll" and p.stat().st_size == 0:
+                  missing.append(f"Empty file: {rel}")
+
+          # Validate sitemap.xml and verify all listed URLs resolve to repo files
+          tree = ET.parse(root / "sitemap.xml")
+          ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          base = "https://rohan-witty.github.io/"
+          locs = tree.findall("sm:url/sm:loc", ns)
+          if not locs:
+              missing.append("sitemap.xml contains no <url><loc> entries")
+          for loc in locs:
+              url = (loc.text or "").strip()
+              if not url.startswith(base):
+                  missing.append(f"Unexpected sitemap URL: {url}")
+                  continue
+              rel_path = url[len(base):] or "index.html"
+              if not (root / rel_path).is_file():
+                  missing.append(f"Sitemap URL does not match file: {rel_path}")
+
+          # Validate relative href/src targets in HTML files
+          class LinkParser(html.parser.HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+
+              def handle_starttag(self, tag, attrs):
+                  for k, v in attrs:
+                      if k in ("href", "src") and v:
+                          self.refs.append(v)
+
+          for html_file in ("index.html", "404.html"):
+              parser = LinkParser()
+              parser.feed((root / html_file).read_text(encoding="utf-8"))
+              for ref in parser.refs:
+                  if ref.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target = ref.lstrip("/") or "index.html"
+                  if not (root / target).is_file():
+                      missing.append(f"Broken local reference in {html_file}: {ref}")
+
+          if missing:
+              for err in missing:
+                  print(f"ERROR: {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print("All static site checks passed.")
+          PY
